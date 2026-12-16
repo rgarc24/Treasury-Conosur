@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comparador de Prestamos - CFT</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; }
+header { background: #1a237e; color: white; padding: 16px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+header h1 { font-size: 1.3rem; font-weight: 600; }
+.tabs { display: flex; background: #283593; }
+.tab { padding: 12px 24px; color: rgba(255,255,255,0.7); cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; font-weight: 500; }
+.tab:hover { color: white; background: rgba(255,255,255,0.05); }
+.tab.active { color: white; border-bottom-color: #ffab00; }
+.container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.global-input { background: white; border-radius: 8px; padding: 12px 20px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); display: flex; align-items: center; gap: 12px; }
+.global-input label { font-weight: 600; font-size: 0.85rem; }
+.global-input input { width: 80px; padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px; text-align: center; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+.cards-2 { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; margin-bottom: 16px; }
+.card { background: white; border-radius: 8px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.card h3 { font-size: 0.95rem; color: #1a237e; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #e8eaf6; }
+.form-row { display: flex; align-items: center; margin-bottom: 8px; gap: 8px; }
+.form-row label { font-size: 0.78rem; color: #555; min-width: 130px; flex-shrink: 0; }
+.form-row input, .form-row select { flex: 1; padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.82rem; background: #fffde7; }
+.form-row input:focus, .form-row select:focus { outline: none; border-color: #1a237e; box-shadow: 0 0 0 2px rgba(26,35,126,0.1); }
+.form-row .pct-hint { font-size: 0.72rem; color: #888; min-width: 50px; text-align: right; }
+.results-card { background: #e8eaf6; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.results-card h3 { font-size: 0.95rem; color: #1a237e; margin-bottom: 12px; }
+.results-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.results-grid-2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.result-item { text-align: center; padding: 10px; background: white; border-radius: 6px; }
+.result-item .label { font-size: 0.72rem; color: #666; margin-bottom: 4px; }
+.result-item .value { font-size: 1.1rem; font-weight: 700; color: #1a237e; font-family: 'Courier New', monospace; }
+.result-item .sub { font-size: 0.7rem; color: #888; margin-top: 2px; }
+.result-item.highlight { background: #c5cae9; }
+.result-item.highlight .value { color: #0d47a1; }
+.btn-toggle { display: inline-block; padding: 8px 16px; background: #1a237e; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem; margin: 8px 4px 8px 0; transition: background 0.2s; }
+.btn-toggle:hover { background: #283593; }
+.btn-toggle.active { background: #ff6f00; }
+.schedule-wrapper { max-height: 400px; overflow-y: auto; margin-top: 8px; border: 1px solid #ddd; border-radius: 6px; display: none; }
+.schedule-wrapper.visible { display: block; }
+.schedule-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; font-family: 'Courier New', monospace; }
+.schedule-table th { background: #1a237e; color: white; padding: 6px 8px; position: sticky; top: 0; text-align: right; }
+.schedule-table td { padding: 4px 8px; border-bottom: 1px solid #eee; text-align: right; }
+.schedule-table tr:hover { background: #f5f5f5; }
+.schedule-table tr.payment-row { background: #e8f5e9; }
+.ndf-card { background: white; border-radius: 8px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); align-self: start; }
+.ndf-card h3 { font-size: 0.95rem; color: #e65100; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #fff3e0; }
+.section-title { font-size: 0.85rem; font-weight: 600; color: #555; margin: 12px 0 6px 0; padding-top: 8px; border-top: 1px solid #eee; }
+.ndf-result { display: flex; justify-content: space-between; padding: 4px 0; font-size: 0.82rem; }
+.ndf-result .val { font-weight: 600; font-family: 'Courier New', monospace; }
+</style>
+</head>
+<body>
+<header><h1>Comparador de Prestamos - CFT</h1></header>
+<div class="tabs">
+    <div class="tab active" onclick="switchTab(0)">ARS vs ARS</div>
+    <div class="tab" onclick="switchTab(1)">Sintetico USD vs Prestamo USD</div>
+    <div class="tab" onclick="switchTab(2)">USD vs USD</div>
+</div>
+<div class="container">
+
+<!-- TAB 1: ARS vs ARS -->
+<div class="tab-content active" id="tab0">
+    <div class="global-input">
+        <label>Base TNA comparable (dias):</label>
+        <input type="number" id="ars_base" value="30" onchange="calcARS()" oninput="calcARS()">
+    </div>
+    <div class="cards">
+        <div class="card" id="card_a"></div>
+        <div class="card" id="card_b"></div>
+        <div class="card" id="card_c"></div>
+    </div>
+    <div class="results-card">
+        <h3>RESULTADOS</h3>
+        <div class="results-grid" id="ars_results"></div>
+    </div>
+    <div>
+        <button class="btn-toggle" onclick="toggleSchedule('ars','a')">Cuadro de Marcha - Prestamo A</button>
+        <button class="btn-toggle" onclick="toggleSchedule('ars','b')">Cuadro de Marcha - Prestamo B</button>
+        <button class="btn-toggle" onclick="toggleSchedule('ars','c')">Cuadro de Marcha - Prestamo C</button>
+    </div>
+    <div class="schedule-wrapper" id="sched_ars_a"></div>
+    <div class="schedule-wrapper" id="sched_ars_b"></div>
+    <div class="schedule-wrapper" id="sched_ars_c"></div>
+</div>
+
+<!-- TAB 2: Sintetico USD -->
+<div class="tab-content" id="tab1">
+    <div class="global-input">
+        <label>TNA simple sobre plazo de cada operacion (como Excel)</label>
+    </div>
+    <div class="cards-2">
+        <div class="card" id="card_pesos"></div>
+        <div class="ndf-card" id="card_ndf"></div>
+        <div class="card" id="card_usd"></div>
+    </div>
+    <div class="results-card">
+        <h3>RESULTADOS</h3>
+        <div class="results-grid-2" id="usd_results"></div>
+    </div>
+    <div>
+        <button class="btn-toggle" onclick="toggleSchedule('usd','pesos')">Cuadro de Marcha - Pesos</button>
+        <button class="btn-toggle" onclick="toggleSchedule('usd','usd')">Cuadro de Marcha - USD</button>
+    </div>
+    <div class="schedule-wrapper" id="sched_usd_pesos"></div>
+    <div class="schedule-wrapper" id="sched_usd_usd"></div>
+</div>
+
+<!-- TAB 3: USD vs USD -->
+<div class="tab-content" id="tab2">
+    <div class="global-input">
+        <label>Base TNA comparable (dias):</label>
+        <input type="number" id="dusd_base" value="30" onchange="calcDUSD()" oninput="calcDUSD()">
+    </div>
+    <div class="cards">
+        <div class="card" id="card_d"></div>
+        <div class="card" id="card_e"></div>
+        <div class="card" id="card_f"></div>
+    </div>
+    <div class="results-card">
+        <h3>RESULTADOS</h3>
+        <div class="results-grid" id="dusd_results"></div>
+    </div>
+    <div>
+        <button class="btn-toggle" onclick="toggleSchedule('dusd','d')">Cuadro de Marcha - Prestamo A</button>
+        <button class="btn-toggle" onclick="toggleSchedule('dusd','e')">Cuadro de Marcha - Prestamo B</button>
+        <button class="btn-toggle" onclick="toggleSchedule('dusd','f')">Cuadro de Marcha - Prestamo C</button>
+    </div>
+    <div class="schedule-wrapper" id="sched_dusd_d"></div>
+    <div class="schedule-wrapper" id="sched_dusd_e"></div>
+    <div class="schedule-wrapper" id="sched_dusd_f"></div>
+</div>
+
+</div>
+
+<script>
+// === UTILITIES ===
+function fmt(n, dec=2) {
+    if (n === null || n === undefined || isNaN(n)) return '-';
+    let parts = n.toFixed(dec).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return parts.join(',');
+}
+function fmtPct(n, dec=1) {
+    if (n === null || n === undefined || isNaN(n) || !isFinite(n)) return '-';
+    return fmt(n * 100, dec) + '%';
+}
+function pctHint(val) {
+    let v = parseFloat(val);
+    if (isNaN(v)) return '';
+    return '= ' + (v * 100).toFixed(2) + '%';
+}
+
+// === IRR (Newton-Raphson) ===
+function calcIRR(cf, guess) {
+    let rate = guess || 0.01;
+    for (let i = 0; i < 2000; i++) {
+        let npv = 0, dnpv = 0;
+        for (let t = 0; t < cf.length; t++) {
+            let denom = Math.pow(1 + rate, t);
+            npv += cf[t] / denom;
+            dnpv -= t * cf[t] / (denom * (1 + rate));
+        }
+        if (Math.abs(dnpv) < 1e-20) break;
+        let nr = rate - npv / dnpv;
+        if (Math.abs(nr - rate) < 1e-12) return nr;
+        rate = nr;
+        if (rate < -0.99) rate = -0.99;
+    }
+    return rate;
+}
+
+// === LOAN CALCULATION ===
+function getFreq(unidad, frec, plazoEf) {
+    if (unidad === 'Dias') {
+        switch(frec) {
+            case 'Mensual': return 30;
+            case 'Trimestral': return 90;
+            case 'Semestral': return 182;
+            case 'Anual': return 365;
+            case 'Bullet': return plazoEf;
+            default: return 30;
+        }
+    } else {
+        switch(frec) {
+            case 'Mensual': return 1;
+            case 'Trimestral': return 3;
+            case 'Semestral': return 6;
+            case 'Anual': return 12;
+            case 'Bullet': return plazoEf;
+            default: return 1;
+        }
+    }
+}
+
+function calcLoan(params) {
+    let { monto, plazo, unidad, tna, frecInt, frecCap, conDesembolso, sellos, iva, comision } = params;
+    let plazoEf = unidad === 'Dias' ? Math.ceil(plazo) : plazo;
+    let freqInt = getFreq(unidad, frecInt, plazoEf);
+    let freqCap = getFreq(unidad, frecCap, plazoEf);
+    let nPagosCap = plazoEf % freqCap === 0 ? plazoEf / freqCap : Math.floor(plazoEf / freqCap) + 1;
+    let capPorPago = monto / nPagosCap;
+    let costosUpfront = (sellos === 'Si' ? monto * 0.01 * (plazo / (unidad === 'Dias' ? 365 : 12)) : 0) + monto * comision / 100;
+    let rate = unidad === 'Dias' ? tna / 365 : tna / 12;
+
+    let schedule = [];
+    // ITF (débito/crédito): con desembolso se cobra al pagar intereses y al vencimiento (cap+int), NUNCA en el desembolso (t=0)
+    let flujo0 = monto - costosUpfront;
+    schedule.push({ t: 0, saldo: monto, intAcum: 0, pagoInt: 0, pagoCap: 0, iva: 0, debCred: 0, flujo: flujo0 });
+
+    for (let t = 1; t <= plazoEf; t++) {
+        let prev = schedule[t - 1];
+        let saldo = prev.saldo - prev.pagoCap;
+        let intAcum = prev.intAcum - prev.pagoInt + saldo * rate;
+        let pagoInt = (t % freqInt === 0 || t === plazoEf) ? intAcum : 0;
+        let pagoCap = t === plazoEf ? saldo : (t % freqCap === 0 ? Math.min(capPorPago, saldo) : 0);
+        let ivaVal = iva === 'Si' ? pagoInt * 0.105 : 0;
+        let debCred = conDesembolso === 'Si' ? (pagoInt + pagoCap + ivaVal) * 0.006 : (pagoInt + ivaVal) * 0.006;
+        let flujo = -(pagoInt + pagoCap + ivaVal + debCred);
+        schedule.push({ t, saldo, intAcum, pagoInt, pagoCap, iva: ivaVal, debCred, flujo });
+    }
+
+    let cashflows = schedule.map(r => r.flujo);
+    let guess = unidad === 'Dias' ? 0.001 : 0.03;
+    let irr = calcIRR(cashflows, guess);
+    let periodsPerYear = unidad === 'Dias' ? 365 : 12;
+    let tea = Math.pow(1 + irr, periodsPerYear) - 1;
+    let costoTotal = -cashflows.reduce((a, b) => a + b, 0);
+
+    return { schedule, tea, costoTotal, plazoEf };
+}
+
+function calcTNA(tea, base) {
+    if (tea === null || isNaN(tea) || !isFinite(tea)) return null;
+    return (365 / base) * (Math.pow(1 + tea, base / 365) - 1);
+}
+
+// TNA simple lineal sobre el plazo de la operacion (misma convencion que el Excel):
+// TNA = (factor del periodo - 1) * 365 / dias, con factor = (1 + TEA)^(dias/365)
+function tnaSimple(tea, dias) {
+    if (tea === null || isNaN(tea) || !isFinite(tea) || !dias || dias <= 0) return null;
+    return (Math.pow(1 + tea, dias / 365) - 1) * 365 / dias;
+}
+
+// Dias del plazo de un prestamo (meses convertidos a 365/12 dias por mes)
+function diasPlazo(params) {
+    return params.unidad === 'Dias' ? Math.ceil(params.plazo) : params.plazo * 365 / 12;
+}
+
+// === BUILD INPUT FORMS ===
+function buildLoanForm(containerId, prefix, defaults) {
+    let html = `<h3>${defaults.title}</h3>`;
+    html += formRowText(prefix + '_banco', 'Banco', defaults.banco || '');
+    html += formRow(prefix + '_monto', 'Monto ($)', 'number', defaults.monto);
+    html += formRow(prefix + '_plazo', 'Plazo', 'number', defaults.plazo);
+    html += formSelect(prefix + '_unidad', 'Unidad plazo', ['Meses', 'Dias'], defaults.unidad);
+    html += formRowPct(prefix + '_tna', 'TNA', defaults.tna);
+    html += formSelect(prefix + '_frecInt', 'Frec. pago intereses', ['Mensual', 'Trimestral', 'Semestral', 'Anual', 'Bullet'], defaults.frecInt);
+    html += formSelect(prefix + '_frecCap', 'Frec. amort. capital', ['Mensual', 'Trimestral', 'Semestral', 'Anual', 'Bullet'], defaults.frecCap);
+    html += formSelect(prefix + '_desemp', 'Con desembolso?', ['Si', 'No'], defaults.desemp);
+    html += formSelect(prefix + '_sellos', 'Sellos?', ['Si', 'No'], defaults.sellos);
+    html += formSelect(prefix + '_iva', 'IVA sobre intereses?', ['Si', 'No'], defaults.iva);
+    html += formRow(prefix + '_comision', 'Comision estruct. (%)', 'number', defaults.comision);
+    document.getElementById(containerId).innerHTML = html;
+}
+
+function getCalcFn(id) {
+    if (id.startsWith('a_') || id.startsWith('b_') || id.startsWith('c_') || id.startsWith('ars')) return 'calcARS()';
+    if (id.startsWith('d_') || id.startsWith('e_') || id.startsWith('f_') || id.startsWith('dusd')) return 'calcDUSD()';
+    return 'calcUSD()';
+}
+function formRow(id, label, type, value) {
+    let ev = getCalcFn(id);
+    return `<div class="form-row"><label>${label}</label><input type="${type}" id="${id}" value="${value}" step="any" onchange="${ev}" oninput="${ev}"></div>`;
+}
+function formRowText(id, label, value) {
+    return `<div class="form-row"><label>${label}</label><input type="text" id="${id}" value="${value}" placeholder="-"></div>`;
+}
+function formRowPct(id, label, value) {
+    let ev = getCalcFn(id);
+    return `<div class="form-row"><label>${label}</label><input type="number" id="${id}" value="${value}" step="0.01" onchange="${ev}" oninput="${ev}"><span class="pct-hint" id="${id}_hint">${pctHint(value)}</span></div>`;
+}
+function formSelect(id, label, options, selected) {
+    let ev = getCalcFn(id);
+    let opts = options.map(o => `<option value="${o}" ${o === selected ? 'selected' : ''}>${o}</option>`).join('');
+    return `<div class="form-row"><label>${label}</label><select id="${id}" onchange="${ev}">${opts}</select></div>`;
+}
+
+function getLoanParams(prefix) {
+    return {
+        monto: parseFloat(document.getElementById(prefix + '_monto').value) || 0,
+        plazo: parseFloat(document.getElementById(prefix + '_plazo').value) || 0,
+        unidad: document.getElementById(prefix + '_unidad').value,
+        tna: parseFloat(document.getElementById(prefix + '_tna').value) || 0,
+        frecInt: document.getElementById(prefix + '_frecInt').value,
+        frecCap: document.getElementById(prefix + '_frecCap').value,
+        conDesembolso: document.getElementById(prefix + '_desemp').value,
+        sellos: document.getElementById(prefix + '_sellos').value,
+        iva: document.getElementById(prefix + '_iva').value,
+        comision: parseFloat(document.getElementById(prefix + '_comision').value) || 0
+    };
+}
+
+// === TAB 1: ARS vs ARS ===
+let arsResults = { a: null, b: null, c: null };
+
+function initARS() {
+    buildLoanForm('card_a', 'a', { title: 'PRESTAMO A', monto: 1000000, plazo: 3, unidad: 'Meses', tna: 0.48, frecInt: 'Bullet', frecCap: 'Bullet', desemp: 'Si', sellos: 'No', iva: 'Si', comision: 0 });
+    buildLoanForm('card_b', 'b', { title: 'PRESTAMO B', monto: 1000000, plazo: 91, unidad: 'Dias', tna: 0.48, frecInt: 'Bullet', frecCap: 'Bullet', desemp: 'Si', sellos: 'No', iva: 'Si', comision: 0 });
+    buildLoanForm('card_c', 'c', { title: 'PRESTAMO C', monto: 1000000, plazo: 91, unidad: 'Dias', tna: 0.48, frecInt: 'Bullet', frecCap: 'Bullet', desemp: 'Si', sellos: 'No', iva: 'Si', comision: 0 });
+    calcARS();
+}
+
+function calcARS() {
+    let base = parseFloat(document.getElementById('ars_base').value) || 30;
+    // Update TNA hints
+    ['a_tna', 'b_tna', 'c_tna'].forEach(id => {
+        let el = document.getElementById(id + '_hint');
+        if (el) el.textContent = pctHint(document.getElementById(id).value);
+    });
+
+    ['a', 'b', 'c'].forEach(key => {
+        try {
+            let params = getLoanParams(key);
+            let result = calcLoan(params);
+            let tna = calcTNA(result.tea, base);
+            arsResults[key] = result;
+            arsResults[key].tna = tna;
+        } catch(e) { arsResults[key] = null; }
+    });
+
+    let html = '';
+    ['a', 'b', 'c'].forEach((key, i) => {
+        let labels = ['PRESTAMO A', 'PRESTAMO B', 'PRESTAMO C'];
+        let banco = document.getElementById(key + '_banco').value;
+        let label = banco ? `${labels[i]} - ${banco}` : labels[i];
+        let r = arsResults[key];
+        if (r) {
+            html += `<div><div class="result-item highlight"><div class="label">${label} - CFT TEA</div><div class="value">${fmtPct(r.tea)}</div></div>
+                     <div class="result-item" style="margin-top:8px"><div class="label">CFT TNA (base ${base}d)</div><div class="value">${fmtPct(r.tna)}</div></div></div>`;
+        } else {
+            html += `<div><div class="result-item"><div class="label">${label}</div><div class="value">Error</div></div></div>`;
+        }
+    });
+    document.getElementById('ars_results').innerHTML = html;
+
+    // Update visible schedules
+    ['a', 'b', 'c'].forEach(key => {
+        let el = document.getElementById('sched_ars_' + key);
+        if (el.classList.contains('visible') && arsResults[key]) {
+            el.innerHTML = buildScheduleTable(arsResults[key].schedule, arsResults[key].plazoEf);
+        }
+    });
+}
+
+// === TAB 2: Sintetico USD ===
+let usdResults = { pesos: null, usd: null };
+
+function initUSD() {
+    buildLoanForm('card_pesos', 'p', { title: 'PREST. PESOS (Sintetico)', monto: 110000000, plazo: 91, unidad: 'Dias', tna: 0.40, frecInt: 'Bullet', frecCap: 'Bullet', desemp: 'Si', sellos: 'No', iva: 'Si', comision: 0 });
+    let ndfHtml = `<h3>NDF (Venta USD Futuro)</h3>`;
+    ndfHtml += formRow('ndf_spot', 'Precio Spot', 'number', 1100);
+    ndfHtml += formRow('ndf_fwd', 'Precio Forward', 'number', 1200);
+    ndfHtml += `<div class="form-row"><label>Fecha hoy</label><input type="date" id="ndf_hoy" value="2026-08-19" onchange="calcUSD()"></div>`;
+    ndfHtml += `<div class="form-row"><label>Fecha cierre NDF</label><input type="date" id="ndf_cierre" value="2026-11-19" onchange="calcUSD()"></div>`;
+    ndfHtml += `<div class="section-title">Resultados NDF</div>`;
+    ndfHtml += `<div id="ndf_results_inner"></div>`;
+    document.getElementById('card_ndf').innerHTML = ndfHtml;
+    buildLoanForm('card_usd', 'u', { title: 'PRESTAMO USD', monto: 100000, plazo: 91, unidad: 'Dias', tna: 0.05, frecInt: 'Bullet', frecCap: 'Bullet', desemp: 'Si', sellos: 'No', iva: 'Si', comision: 0 });
+    calcUSD();
+}
+
+function calcUSD() {
+    // Update TNA hints
+    ['p_tna', 'u_tna'].forEach(id => {
+        let el = document.getElementById(id + '_hint');
+        if (el) el.textContent = pctHint(document.getElementById(id).value);
+    });
+
+    // Calc pesos loan
+    let paramsP = null;
+    try {
+        paramsP = getLoanParams('p');
+        usdResults.pesos = calcLoan(paramsP);
+        usdResults.pesos.tna = tnaSimple(usdResults.pesos.tea, diasPlazo(paramsP));
+    } catch(e) { usdResults.pesos = null; }
+
+    // Calc USD loan
+    try {
+        let paramsU = getLoanParams('u');
+        usdResults.usd = calcLoan(paramsU);
+        usdResults.usd.tna = tnaSimple(usdResults.usd.tea, diasPlazo(paramsU));
+    } catch(e) { usdResults.usd = null; }
+
+    // Calc NDF
+    let spot = parseFloat(document.getElementById('ndf_spot').value) || 0;
+    let fwd = parseFloat(document.getElementById('ndf_fwd').value) || 0;
+    let hoy = new Date(document.getElementById('ndf_hoy').value);
+    let cierre = new Date(document.getElementById('ndf_cierre').value);
+    let diasNDF = Math.round((cierre - hoy) / (1000 * 60 * 60 * 24));
+    let ndfTEA = diasNDF > 0 && spot > 0 ? Math.pow(fwd / spot, 365 / diasNDF) - 1 : null;
+    let ndfTNA = ndfTEA !== null ? tnaSimple(ndfTEA, diasNDF) : null;
+
+    // NDF inner results
+    let ndfInner = `<div class="ndf-result"><span>Dias NDF</span><span class="val">${diasNDF}</span></div>`;
+    ndfInner += `<div class="ndf-result"><span>Implicita TEA</span><span class="val">${fmtPct(ndfTEA)}</span></div>`;
+    ndfInner += `<div class="ndf-result"><span>Implicita TNA</span><span class="val">${fmtPct(ndfTNA)}</span></div>`;
+    document.getElementById('ndf_results_inner').innerHTML = ndfInner;
+
+    // Sintetico USD
+    // Sintetico = (1 + CFT pesos) / (1 + NDF) - 1 (ratio de factores, no resta de tasas)
+    let sintTEA = usdResults.pesos && ndfTEA !== null ? (1 + usdResults.pesos.tea) / (1 + ndfTEA) - 1 : null;
+    let sintTNA = usdResults.pesos && sintTEA !== null && paramsP ? tnaSimple(sintTEA, diasPlazo(paramsP)) : null;
+
+    // Build results
+    let html = '';
+    // Col 1: Pesos
+    html += `<div>
+        <div class="result-item"><div class="label">CFT Pesos TEA</div><div class="value">${usdResults.pesos ? fmtPct(usdResults.pesos.tea) : '-'}</div></div>
+        <div class="result-item" style="margin-top:6px"><div class="label">CFT Pesos TNA</div><div class="value">${usdResults.pesos ? fmtPct(usdResults.pesos.tna) : '-'}</div></div>
+    </div>`;
+    // Col 2: NDF
+    html += `<div>
+        <div class="result-item"><div class="label">NDF TEA</div><div class="value">${fmtPct(ndfTEA)}</div></div>
+        <div class="result-item" style="margin-top:6px"><div class="label">NDF TNA</div><div class="value">${fmtPct(ndfTNA)}</div></div>
+    </div>`;
+    // Col 3: Sintetico USD
+    html += `<div>
+        <div class="result-item highlight"><div class="label">Sintetico USD TEA</div><div class="value">${fmtPct(sintTEA)}</div></div>
+        <div class="result-item highlight" style="margin-top:6px"><div class="label">Sintetico USD TNA</div><div class="value">${fmtPct(sintTNA)}</div></div>
+    </div>`;
+    // Col 4: USD
+    html += `<div>
+        <div class="result-item"><div class="label">CFT USD TEA</div><div class="value">${usdResults.usd ? fmtPct(usdResults.usd.tea) : '-'}</div></div>
+        <div class="result-item" style="margin-top:6px"><div class="label">CFT USD TNA</div><div class="value">${usdResults.usd ? fmtPct(usdResults.usd.tna) : '-'}</div></div>
+    </div>`;
+    document.getElementById('usd_results').innerHTML = html;
+
+    // Update visible schedules
+    ['pesos', 'usd'].forEach(key => {
+        let el = document.getElementById('sched_usd_' + key);
+        if (el.classList.contains('visible') && usdResults[key]) {
+            el.innerHTML = buildScheduleTable(usdResults[key].schedule, usdResults[key].plazoEf);
+        }
+    });
+}
+
+// === SCHEDULE TABLE ===
+function buildScheduleTable(schedule, plazoEf) {
+    let html = `<table class="schedule-table"><thead><tr><th>Per.</th><th>Saldo</th><th>Int.Acum</th><th>Pago Int</th><th>Pago Cap</th><th>IVA</th><th>Deb/Cred</th><th>Flujo</th></tr></thead><tbody>`;
+    for (let row of schedule) {
+        if (row.t > plazoEf) break;
+        let cls = (row.pagoInt > 0 || row.pagoCap > 0) && row.t > 0 ? ' class="payment-row"' : '';
+        html += `<tr${cls}><td>${row.t}</td><td>${fmt(row.saldo)}</td><td>${fmt(row.intAcum)}</td><td>${fmt(row.pagoInt)}</td><td>${fmt(row.pagoCap)}</td><td>${fmt(row.iva)}</td><td>${fmt(row.debCred)}</td><td>${fmt(row.flujo)}</td></tr>`;
+    }
+    html += '</tbody></table>';
+    return html;
+}
+
+function toggleSchedule(tab, key) {
+    let id = 'sched_' + tab + '_' + key;
+    let el = document.getElementById(id);
+    let isVisible = el.classList.contains('visible');
+    if (isVisible) {
+        el.classList.remove('visible');
+        el.innerHTML = '';
+    } else {
+        el.classList.add('visible');
+        let result;
+        if (tab === 'ars') result = arsResults[key];
+        else if (tab === 'dusd') result = dusdResults[key];
+        else result = usdResults[key];
+        if (result) {
+            el.innerHTML = buildScheduleTable(result.schedule, result.plazoEf);
+        }
+    }
+}
+
+// === TAB 3: USD vs USD ===
+let dusdResults = { d: null, e: null, f: null };
+
+function initDUSD() {
+    buildLoanForm('card_d', 'd', { title: 'PRESTAMO A', monto: 100000, plazo: 91, unidad: 'Dias', tna: 0.05, frecInt: 'Bullet', frecCap: 'Bullet', desemp: 'Si', sellos: 'No', iva: 'Si', comision: 0 });
+    buildLoanForm('card_e', 'e', { title: 'PRESTAMO B', monto: 100000, plazo: 91, unidad: 'Dias', tna: 0.05, frecInt: 'Bullet', frecCap: 'Bullet', desemp: 'Si', sellos: 'No', iva: 'Si', comision: 0 });
+    buildLoanForm('card_f', 'f', { title: 'PRESTAMO C', monto: 100000, plazo: 180, unidad: 'Dias', tna: 0.05, frecInt: 'Bullet', frecCap: 'Bullet', desemp: 'Si', sellos: 'No', iva: 'Si', comision: 0 });
+    calcDUSD();
+}
+
+function calcDUSD() {
+    let base = parseFloat(document.getElementById('dusd_base').value) || 30;
+    ['d_tna', 'e_tna', 'f_tna'].forEach(id => {
+        let el = document.getElementById(id + '_hint');
+        if (el) el.textContent = pctHint(document.getElementById(id).value);
+    });
+
+    ['d', 'e', 'f'].forEach(key => {
+        try {
+            let params = getLoanParams(key);
+            let result = calcLoan(params);
+            let tna = calcTNA(result.tea, base);
+            dusdResults[key] = result;
+            dusdResults[key].tna = tna;
+        } catch(e) { dusdResults[key] = null; }
+    });
+
+    let html = '';
+    ['d', 'e', 'f'].forEach((key, i) => {
+        let labels = ['PRESTAMO A', 'PRESTAMO B', 'PRESTAMO C'];
+        let banco = document.getElementById(key + '_banco').value;
+        let label = banco ? `${labels[i]} - ${banco}` : labels[i];
+        let r = dusdResults[key];
+        if (r) {
+            html += `<div><div class="result-item highlight"><div class="label">${label} - CFT TEA</div><div class="value">${fmtPct(r.tea)}</div></div>
+                     <div class="result-item" style="margin-top:8px"><div class="label">CFT TNA (base ${base}d)</div><div class="value">${fmtPct(r.tna)}</div></div></div>`;
+        } else {
+            html += `<div><div class="result-item"><div class="label">${label}</div><div class="value">Error</div></div></div>`;
+        }
+    });
+    document.getElementById('dusd_results').innerHTML = html;
+
+    ['d', 'e', 'f'].forEach(key => {
+        let el = document.getElementById('sched_dusd_' + key);
+        if (el.classList.contains('visible') && dusdResults[key]) {
+            el.innerHTML = buildScheduleTable(dusdResults[key].schedule, dusdResults[key].plazoEf);
+        }
+    });
+}
+
+// === TABS ===
+function switchTab(idx) {
+    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+    document.querySelectorAll('.tab-content').forEach((t, i) => t.classList.toggle('active', i === idx));
+}
+
+// === INIT ===
+initARS();
+initUSD();
+initDUSD();
+</script>
+</body>
+</html>
