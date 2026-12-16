@@ -209,9 +209,9 @@ function calcLoan(params) {
     let rate = unidad === 'Dias' ? tna / 365 : tna / 12;
 
     let schedule = [];
-    let debCred0 = conDesembolso === 'Si' ? monto * 0.006 : 0;
-    let flujo0 = monto - costosUpfront - debCred0;
-    schedule.push({ t: 0, saldo: monto, intAcum: 0, pagoInt: 0, pagoCap: 0, iva: 0, debCred: debCred0, flujo: flujo0 });
+    // ITF (débito/crédito): con desembolso se cobra al pagar intereses y al vencimiento (cap+int), NUNCA en el desembolso (t=0)
+    let flujo0 = monto - costosUpfront;
+    schedule.push({ t: 0, saldo: monto, intAcum: 0, pagoInt: 0, pagoCap: 0, iva: 0, debCred: 0, flujo: flujo0 });
 
     for (let t = 1; t <= plazoEf; t++) {
         let prev = schedule[t - 1];
