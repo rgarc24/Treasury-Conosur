@@ -92,8 +92,7 @@ header h1 { font-size: 1.3rem; font-weight: 600; }
 <!-- TAB 2: Sintetico USD -->
 <div class="tab-content" id="tab1">
     <div class="global-input">
-        <label>Base TNA comparable (dias):</label>
-        <input type="number" id="usd_base" value="30" onchange="calcUSD()" oninput="calcUSD()">
+        <label>TNA simple sobre plazo de cada operacion (como Excel)</label>
     </div>
     <div class="cards-2">
         <div class="card" id="card_pesos"></div>
@@ -241,6 +240,18 @@ function calcTNA(tea, base) {
     return (365 / base) * (Math.pow(1 + tea, base / 365) - 1);
 }
 
+// TNA simple lineal sobre el plazo de la operacion (misma convencion que el Excel):
+// TNA = (factor del periodo - 1) * 365 / dias, con factor = (1 + TEA)^(dias/365)
+function tnaSimple(tea, dias) {
+    if (tea === null || isNaN(tea) || !isFinite(tea) || !dias || dias <= 0) return null;
+    return (Math.pow(1 + tea, dias / 365) - 1) * 365 / dias;
+}
+
+// Dias del plazo de un prestamo (meses convertidos a 365/12 dias por mes)
+function diasPlazo(params) {
+    return params.unidad === 'Dias' ? Math.ceil(params.plazo) : params.plazo * 365 / 12;
+}
+
 // === BUILD INPUT FORMS ===
 function buildLoanForm(containerId, prefix, defaults) {
     let html = `<h3>${defaults.title}</h3>`;
@@ -365,7 +376,6 @@ function initUSD() {
 }
 
 function calcUSD() {
-    let base = parseFloat(document.getElementById('usd_base').value) || 30;
     // Update TNA hints
     ['p_tna', 'u_tna'].forEach(id => {
         let el = document.getElementById(id + '_hint');
@@ -373,17 +383,18 @@ function calcUSD() {
     });
 
     // Calc pesos loan
+    let paramsP = null;
     try {
-        let params = getLoanParams('p');
-        usdResults.pesos = calcLoan(params);
-        usdResults.pesos.tna = calcTNA(usdResults.pesos.tea, base);
+        paramsP = getLoanParams('p');
+        usdResults.pesos = calcLoan(paramsP);
+        usdResults.pesos.tna = tnaSimple(usdResults.pesos.tea, diasPlazo(paramsP));
     } catch(e) { usdResults.pesos = null; }
 
     // Calc USD loan
     try {
-        let params = getLoanParams('u');
-        usdResults.usd = calcLoan(params);
-        usdResults.usd.tna = calcTNA(usdResults.usd.tea, base);
+        let paramsU = getLoanParams('u');
+        usdResults.usd = calcLoan(paramsU);
+        usdResults.usd.tna = tnaSimple(usdResults.usd.tea, diasPlazo(paramsU));
     } catch(e) { usdResults.usd = null; }
 
     // Calc NDF
@@ -393,7 +404,7 @@ function calcUSD() {
     let cierre = new Date(document.getElementById('ndf_cierre').value);
     let diasNDF = Math.round((cierre - hoy) / (1000 * 60 * 60 * 24));
     let ndfTEA = diasNDF > 0 && spot > 0 ? Math.pow(fwd / spot, 365 / diasNDF) - 1 : null;
-    let ndfTNA = ndfTEA !== null ? calcTNA(ndfTEA, base) : null;
+    let ndfTNA = ndfTEA !== null ? tnaSimple(ndfTEA, diasNDF) : null;
 
     // NDF inner results
     let ndfInner = `<div class="ndf-result"><span>Dias NDF</span><span class="val">${diasNDF}</span></div>`;
@@ -402,8 +413,9 @@ function calcUSD() {
     document.getElementById('ndf_results_inner').innerHTML = ndfInner;
 
     // Sintetico USD
-    let sintTEA = usdResults.pesos && ndfTEA !== null ? usdResults.pesos.tea - ndfTEA : null;
-    let sintTNA = usdResults.pesos && ndfTNA !== null ? usdResults.pesos.tna - ndfTNA : null;
+    // Sintetico = (1 + CFT pesos) / (1 + NDF) - 1 (ratio de factores, no resta de tasas)
+    let sintTEA = usdResults.pesos && ndfTEA !== null ? (1 + usdResults.pesos.tea) / (1 + ndfTEA) - 1 : null;
+    let sintTNA = usdResults.pesos && sintTEA !== null && paramsP ? tnaSimple(sintTEA, diasPlazo(paramsP)) : null;
 
     // Build results
     let html = '';
